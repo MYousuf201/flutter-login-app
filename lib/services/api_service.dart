@@ -2,19 +2,15 @@ import 'package:http/http.dart' as http;
 import 'dart:convert';
 import '../models/course.dart';
 
-/// Service class for handling all API calls related to courses
-/// Uses JSONPlaceholder API for demonstration
-class CourseService {
-  static const String baseUrl = 'https://jsonplaceholder.typicode.com/posts';
+class ApiService {
+  static String baseUrl = 'http://localhost:3000/api';
+
   static const Duration timeout = Duration(seconds: 10);
 
-  /// Fetch all courses from the API
-  /// Returns a list of Course objects
-  /// Throws an exception if the request fails
   Future<List<Course>> fetchCourses() async {
     try {
       final response = await http
-          .get(Uri.parse(baseUrl))
+          .get(Uri.parse('$baseUrl/courses'))
           .timeout(
             timeout,
             onTimeout: () {
@@ -35,13 +31,10 @@ class CourseService {
     }
   }
 
-  /// Fetch a single course by ID
-  /// Returns a Course object
-  /// Throws an exception if the request fails or course is not found
   Future<Course> fetchCourseById(int id) async {
     try {
       final response = await http
-          .get(Uri.parse('$baseUrl/$id'))
+          .get(Uri.parse('$baseUrl/courses/$id'))
           .timeout(
             timeout,
             onTimeout: () {
@@ -63,10 +56,6 @@ class CourseService {
     }
   }
 
-  /// Create a new course
-  /// Takes title, body, and userId as parameters
-  /// Returns the newly created Course object with ID from the server
-  /// Throws an exception if the request fails
   Future<Course> createCourse({
     required String title,
     required String body,
@@ -75,7 +64,7 @@ class CourseService {
     try {
       final response = await http
           .post(
-            Uri.parse(baseUrl),
+            Uri.parse('$baseUrl/courses'),
             headers: {'Content-Type': 'application/json'},
             body: json.encode({'title': title, 'body': body, 'userId': userId}),
           )
@@ -98,10 +87,6 @@ class CourseService {
     }
   }
 
-  /// Update an existing course
-  /// Takes courseId, title, body, and userId as parameters
-  /// Returns the updated Course object
-  /// Throws an exception if the request fails
   Future<Course> updateCourse({
     required int courseId,
     required String title,
@@ -111,10 +96,9 @@ class CourseService {
     try {
       final response = await http
           .put(
-            Uri.parse('$baseUrl/$courseId'),
+            Uri.parse('$baseUrl/courses/$courseId'),
             headers: {'Content-Type': 'application/json'},
             body: json.encode({
-              'id': courseId,
               'title': title,
               'body': body,
               'userId': userId,
@@ -139,13 +123,10 @@ class CourseService {
     }
   }
 
-  /// Delete a course by ID
-  /// Returns true if deletion was successful
-  /// Throws an exception if the request fails
   Future<bool> deleteCourse(int courseId) async {
     try {
       final response = await http
-          .delete(Uri.parse('$baseUrl/$courseId'))
+          .delete(Uri.parse('$baseUrl/courses/$courseId'))
           .timeout(
             timeout,
             onTimeout: () {

@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40">
+<head>
+<meta charset="utf-8">
+<title>Flutter Login App - Documentation</title>
+<!--[if gte mso 9]>
+<xml>
+<w:WordDocument>
+<w:View>Print</w:View>
+</w:WordDocument>
+</xml>
+<![endif]-->
+<style>
+body { font-family: Calibri, Arial, sans-serif; margin: 40px; }
+h1 { color: #1565C0; font-size: 22pt; border-bottom: 2px solid #1565C0; padding-bottom: 8px; }
+h2 { color: #1976D2; font-size: 16pt; margin-top: 24px; }
+h3 { color: #2196F3; font-size: 13pt; margin-top: 16px; }
+p, li { font-size: 11pt; line-height: 1.5; }
+table { border-collapse: collapse; width: 100%; margin: 12px 0; font-size: 10pt; }
+th, td { border: 1px solid #999; padding: 8px; text-align: left; }
+th { background-color: #E3F2FD; }
+code { background: #F5F5F5; padding: 2px 6px; border-radius: 3px; font-family: Consolas, monospace; font-size: 10pt; }
+pre { background: #F5F5F5; padding: 12px; border-radius: 4px; font-family: Consolas, monospace; font-size: 10pt; border: 1px solid #ddd; }
+.note { background: #FFF3E0; border-left: 4px solid #FF9800; padding: 12px; margin: 12px 0; }
+</style>
+</head>
+<body>
+
+<h1>Flutter Login App - Offline-First with Repository Pattern &amp; MySQL Backend</h1>
+
+<h2>1. Branch Name</h2>
+<p><code>feature/offline-cache-and-state-manangement</code></p>
+
+<h2>2. Tools and Packages Used</h2>
+
+<h3>Flutter Application</h3>
+<table>
+<tr><th>Package</th><th>Version</th><th>Purpose</th></tr>
+<tr><td>flutter</td><td>^3.11.4</td><td>Application framework</td></tr>
+<tr><td>provider</td><td>^6.0.0</td><td>State management (ChangeNotifier + Provider)</td></tr>
+<tr><td>http</td><td>^1.2.0</td><td>HTTP client for REST API calls</td></tr>
+<tr><td>hive_flutter</td><td>^1.1.0</td><td>Local persistent storage (offline cache)</td></tr>
+<tr><td>cupertino_icons</td><td>^1.0.8</td><td>iOS-style icons</td></tr>
+</table>
+
+<h3>Backend Server</h3>
+<table>
+<tr><th>Tool</th><th>Version</th><th>Purpose</th></tr>
+<tr><td>Node.js</td><td>18+</td><td>JavaScript runtime</td></tr>
+<tr><td>Express</td><td>^4.18.2</td><td>REST API framework</td></tr>
+<tr><td>mysql2</td><td>^3.6.0</td><td>MySQL database driver</td></tr>
+<tr><td>bcryptjs</td><td>^2.4.3</td><td>Password hashing</td></tr>
+<tr><td>cors</td><td>^2.8.5</td><td>Cross-Origin Resource Sharing</td></tr>
+<tr><td>MySQL</td><td>8.0+</td><td>Relational database</td></tr>
+</table>
+
+<h2>3. Architecture Explanation</h2>
+
+<h3>Architecture Pattern: Repository Pattern</h3>
+<pre>
+UI (Screens)
+  |
+  v
+State Management (Controllers / ChangeNotifier)
+  |
+  v
+Repository (CourseRepository)
+  |                         |
+  v                         v
+API Service (ApiService)   Local Storage (LocalStorageService / Hive)
+  |
+  v
+MySQL Backend (Node.js + Express)
+</pre>
+
+<p>The application follows a clean layered architecture:</p>
+
+<ul>
+<li><strong>UI Layer (Screens):</strong> Flutter widgets that render the UI and listen to state changes via <code>Consumer&lt;T&gt;</code> widgets. Each screen is a <code>StatefulWidget</code> that creates its corresponding controller in <code>initState</code>.</li>
+<li><strong>State Management (Controllers):</strong> Each screen has a dedicated <code>ChangeNotifier</code> controller that manages state (loading, loaded, error, empty) and exposes data and actions to the UI. Business logic lives here.</li>
+<li><strong>Repository Layer:</strong> <code>CourseRepository</code> acts as a single source of truth. It decides whether to fetch from the API (online) or load from local Hive cache (offline). This is the key component of the offline-first design.</li>
+<li><strong>Service Layer:</strong> Two services exist - <code>ApiService</code> handles only HTTP requests to the backend, and <code>LocalStorageService</code> handles Hive read/write operations. Services have no business logic.</li>
+<li><strong>Backend:</strong> Node.js + Express server with MySQL database. Provides RESTful API endpoints for auth (register/login) and course CRUD operations.</li>
+</ul>
+
+<h3>Project Structure</h3>
+<pre>
+lib/
+  main.dart                          # Entry point, Hive init, MultiProvider
+  models/
+    user.dart                        # User data model
+    course.dart                      # Course data model with JSON serialization
+  controllers/
+    login_controller.dart            # Authentication logic (real API calls)
+    registration_controller.dart     # Registration logic (real API calls)
+    dashboard_controller.dart        # Dashboard state
+    course_controller.dart           # Course CRUD with optimistic updates
+  services/
+    api_service.dart                 # HTTP-only API calls
+    auth_service.dart                # Authentication API calls
+    local_storage_service.dart       # Hive local persistent storage
+  repositories/
+    course_repository.dart           # Offline-first data repository
+  screens/
+    login_screen.dart                # Login UI
+    registration_screen.dart         # Registration UI
+    dashboard_screen.dart            # Dashboard UI with profile and subjects
+    courses_screen.dart              # Course list with search and pull-to-refresh
+  utils/
+    validators.dart                  # Form validation utilities
+  enums/
+    enums.dart                       # Enum definitions
+
+backend/
+  server.js                          # Express REST API server
+  package.json                       # Node.js dependencies
+  db.sql                             # MySQL schema and seed data
+  .env                               # Environment configuration
+</pre>
+
+<h2>4. Offline-First Approach</h2>
+
+<p>The app implements an <strong>offline-first</strong> strategy:</p>
+
+<ol>
+<li><strong>Online mode:</strong> When the app fetches courses, <code>CourseRepository.fetchCourses()</code> first calls the API. On success, it caches the data to Hive local storage before returning it to the controller.</li>
+<li><strong>Offline mode:</strong> If the API call fails (network error, server down), the repository silently falls back to loading data from Hive. An orange banner appears at the top of the courses screen indicating "Offline - showing cached data".</li>
+<li><strong>Reconnection:</strong> When the user pulls to refresh or the app retries, if the API succeeds again, the cache is updated and the offline banner disappears.</li>
+<li><strong>Mutations (Create/Update/Delete):</strong> These always require the API. However, the controller implements optimistic updates so the UI feels responsive even during API calls.</li>
+</ol>
+
+<h2>5. State Management Approach</h2>
+
+<p>The app uses <strong>Provider</strong> with <strong>ChangeNotifier</strong> for state management. This was chosen because:</p>
+
+<ul>
+<li>It is included in the Flutter ecosystem and recommended by the Flutter team</li>
+<li>It provides a clean separation between UI and business logic</li>
+<li>It supports dependency injection via <code>MultiProvider</code> at the app root</li>
+<li>It is lightweight and well-suited for this application's complexity level</li>
+</ul>
+
+<p>Each screen has a dedicated controller that manages four states:</p>
+<table>
+<tr><th>State</th><th>UI Behavior</th></tr>
+<tr><td>Loading</td><td>Centered CircularProgressIndicator during initial fetch</td></tr>
+<tr><td>Loaded</td><td>Course list rendered with ListView.builder + RefreshIndicator</td></tr>
+<tr><td>Error</td><td>Error icon with message and Retry button; falls back to cached data if available</td></tr>
+<tr><td>Empty</td><td>Friendly message with "Add Your First Course" button</td></tr>
+</table>
+
+<p>Dependency injection is done via <code>MultiProvider</code> in <code>main.dart</code>:</p>
+<pre>
+MultiProvider(
+  providers: [
+    Provider&lt;ApiService&gt;(...),
+    Provider&lt;AuthService&gt;(...),
+    Provider&lt;LocalStorageService&gt;(...),
+    ProxyProvider2&lt;ApiService, LocalStorageService, CourseRepository&gt;(...),
+  ],
+)
+</pre>
+
+<h2>6. Optimistic UI Updates</h2>
+
+<p>The <code>CourseController</code> implements optimistic updates for a responsive user experience:</p>
+
+<ul>
+<li><strong>Delete:</strong> Course is removed from the list immediately. If the API call fails, the course is restored to its original position.</li>
+<li><strong>Update:</strong> Course is updated in the list instantly with the new values. The original data is saved and restored if the API call fails.</li>
+<li><strong>Create:</strong> Course appears immediately with a temporary negative ID (timestamp-based). Once the API responds, the temp entry is replaced with the server-assigned course data.</li>
+</ul>
+
+<h2>7. MySQL Backend Setup</h2>
+
+<p>The backend server <code>backend/server.js</code> provides a RESTful API with the following endpoints:</p>
+
+<table>
+<tr><th>Method</th><th>Endpoint</th><th>Description</th></tr>
+<tr><td>POST</td><td>/api/auth/register</td><td>Create new user account</td></tr>
+<tr><td>POST</td><td>/api/auth/login</td><td>Authenticate user and return profile</td></tr>
+<tr><td>GET</td><td>/api/users/:id</td><td>Get user details</td></tr>
+<tr><td>GET</td><td>/api/courses</td><td>Fetch all courses (optional ?userId= filter)</td></tr>
+<tr><td>POST</td><td>/api/courses</td><td>Create a new course</td></tr>
+<tr><td>PUT</td><td>/api/courses/:id</td><td>Update an existing course</td></tr>
+<tr><td>DELETE</td><td>/api/courses/:id</td><td>Delete a course</td></tr>
+</table>
+
+<p>To run the backend:</p>
+<pre>
+# 1. Create database
+mysql -u root -p < backend/db.sql
+
+# 2. Configure .env
+cd backend
+cp .env.example .env
+# Edit .env with MySQL credentials
+
+# 3. Install and start
+npm install
+npm start
+</pre>
+
+<h2>8. Screenshots</h2>
+
+<table>
+<tr><th>Screen</th><th>Screenshot</th></tr>
+<tr><td><strong>1. Login Screen</strong><br>Email and password form with validation</td><td><img src="screenshots/1_login.png" width="300" alt="Login Screen"></td></tr>
+<tr><td><strong>2. Dashboard Screen</strong><br>User profile and navigation to courses</td><td><img src="screenshots/2_dashboard.png" width="300" alt="Dashboard Screen"></td></tr>
+<tr><td><strong>3. Courses Screen</strong><br>Course list with CRUD operations</td><td><img src="screenshots/3_courses.png" width="300" alt="Courses Screen"></td></tr>
+<tr><td><strong>4. Courses Screen (Search)</strong><br>Filtering courses by search term</td><td><img src="screenshots/4_courses_search.png" width="300" alt="Courses Search"></td></tr>
+</table>
+
+<h2>9. Running the Application</h2>
+
+<pre>
+# Start backend (in terminal 1)
+cd backend
+npm start
+
+# Start Flutter (in terminal 2)
+flutter run -d chrome
+</pre>
+
+<p><strong>Demo credentials:</strong> demo@example.com / password123</p>
+
+<h2>10. Key Features</h2>
+
+<ul>
+<li>Real MySQL-backed authentication (register/login)</li>
+<li>Offline course data persistence via Hive</li>
+<li>Repository pattern with clean separation of concerns</li>
+<li>Optimistic UI updates with automatic rollback</li>
+<li>Pull-to-refresh for course list</li>
+<li>Real-time search/filter by course title or body</li>
+<li>Offline indicator banner</li>
+<li>Proper error, loading, empty, and search states</li>
+<li>Form validation with detailed error messages</li>
+<li>Password hashing with bcrypt</li>
+</ul>
+
+<div class="note">
+<p><strong>Note:</strong> This project was built as an educational assignment demonstrating offline-first architecture, repository pattern, state management with Provider, and MySQL integration in a Flutter application.</p>
+</div>
+
+</body>
+</html>
+

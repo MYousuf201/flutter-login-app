@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../controllers/login_controller.dart';
 import '../enums/enums.dart';
+import '../services/auth_service.dart';
 import '../utils/validators.dart';
 import 'registration_screen.dart';
 import 'dashboard_screen.dart';
@@ -23,7 +24,8 @@ class _LoginScreenState extends State<LoginScreen> {
   @override
   void initState() {
     super.initState();
-    _loginController = LoginController();
+    final authService = context.read<AuthService>();
+    _loginController = LoginController(authService: authService);
     _formKey = GlobalKey<FormState>();
     _emailController = TextEditingController();
     _passwordController = TextEditingController();

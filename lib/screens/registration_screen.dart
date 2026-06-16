@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../controllers/registration_controller.dart';
 import '../enums/enums.dart';
+import '../services/auth_service.dart';
 import '../utils/validators.dart';
 
 /// Registration Screen - Handles user account creation
@@ -23,7 +24,8 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
   @override
   void initState() {
     super.initState();
-    _registrationController = RegistrationController();
+    final authService = context.read<AuthService>();
+    _registrationController = RegistrationController(authService: authService);
     _formKey = GlobalKey<FormState>();
     _fullNameController = TextEditingController();
     _emailController = TextEditingController();

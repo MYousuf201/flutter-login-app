@@ -1,286 +1,229 @@
-# Flutter Multi-Screen Authentication with CRUD API Integration
+# Flutter Login App - Offline-First with Repository Pattern & MySQL Backend
 
-A comprehensive Flutter application featuring user authentication, form validation, and full CRUD operations for course management using RESTful APIs.
+A Flutter application featuring offline data persistence, repository pattern architecture, optimistic UI updates, and a MySQL-backed REST API backend.
+
+## Branch
+
+**Branch Name**: `feature/offline-cache-and-state-manangement`
 
 ## Features
 
-### Authentication & User Management
-- User login with form validation
-- User registration with comprehensive validation
-- Email and password verification
-- Secure user session management
-- Dashboard with user profile information
+### Offline Data Persistence
+- Courses fetched from API are cached locally using Hive
+- App loads cached data automatically when offline
+- Orange offline banner indicates cached data mode
+- Local cache syncs with MySQL database when connectivity is restored
 
-### Course Management (CRUD Operations)
-- **Create (POST)**: Add new courses via API
-- **Read (GET)**: Fetch and display courses from API
-- **Update (PUT)**: Edit existing course details
-- **Delete (DELETE)**: Remove courses with confirmation
-- Real-time UI updates after each operation
-- Loading indicators for better UX
-- Error handling and user feedback
+### State Management (Provider)
+- Provider + ChangeNotifier for reactive UI
+- Separate controllers for each screen (Login, Registration, Dashboard, Courses)
+- Loading, success, error, and empty states properly managed
+- UI logic fully separated from business logic
+
+### Repository Pattern Architecture
+```
+UI (Screens)
+  ↓
+State Management (Controllers / ChangeNotifier)
+  ↓
+Repository (CourseRepository)
+  ↓                        ↓
+API Service (ApiService)   Local Storage (LocalStorageService / Hive)
+  ↓
+MySQL Backend (Node.js + Express)
+```
+
+### Optimistic UI Updates
+- **Delete**: Course removed from list immediately, API call happens in background
+- **Update**: Course updated in UI instantly, API call happens in background
+- **Create**: Course appears immediately with temporary ID, replaced with server response
+- Automatic rollback if API request fails
+
+### UX Improvements
+- Pull-to-refresh on course list
+- Search/filter courses by title or body text
+- Improved empty states with actionable buttons
+- Offline indicator banner
+- Better loading indicators
 
 ## Architecture
 
 ### Project Structure
 ```
 lib/
-├── main.dart                 # App entry point
+├── main.dart                          # Entry point, Hive init, MultiProvider
 ├── models/
-│   ├── user.dart            # User data model
-│   └── course.dart          # Course data model
+│   ├── user.dart                      # User data model
+│   └── course.dart                    # Course data model
 ├── controllers/
-│   ├── login_controller.dart      # Authentication logic
-│   ├── registration_controller.dart # Registration logic
-│   ├── dashboard_controller.dart   # Dashboard state
-│   └── course_controller.dart      # Course CRUD operations
+│   ├── login_controller.dart          # Authentication logic
+│   ├── registration_controller.dart   # Registration logic
+│   ├── dashboard_controller.dart      # Dashboard state
+│   └── course_controller.dart         # Course CRUD with optimistic updates
 ├── services/
-│   └── course_service.dart   # API service layer
+│   ├── api_service.dart               # HTTP-only API service
+│   └── local_storage_service.dart     # Hive local storage service
+├── repositories/
+│   └── course_repository.dart         # Offline-first data repository
 ├── screens/
-│   ├── login_screen.dart
-│   ├── registration_screen.dart
-│   ├── dashboard_screen.dart
-│   └── courses_screen.dart
+│   ├── login_screen.dart              # Login UI
+│   ├── registration_screen.dart       # Registration UI
+│   ├── dashboard_screen.dart          # Dashboard UI
+│   └── courses_screen.dart            # Courses UI with search & pull-to-refresh
 ├── utils/
-│   └── validators.dart       # Form validation utilities
+│   └── validators.dart                # Form validation
 └── enums/
-    └── enums.dart            # Enumeration definitions
+    └── enums.dart                     # Enum definitions
+
+backend/
+├── server.js                          # Express REST API server
+├── package.json                       # Node.js dependencies
+├── db.sql                             # MySQL schema & seed data
+└── .env.example                       # Environment configuration
 ```
 
-### Design Patterns
-- **Provider Pattern**: State management using Provider package
-- **Service Layer Pattern**: Separation of API logic from UI
-- **MVC Architecture**: Clean separation of concerns
+### Data Flow (Offline-First)
 
-## API Integration
-
-### API Used: JSONPlaceholder
-[JSONPlaceholder](https://jsonplaceholder.typicode.com/) is a free fake REST API for testing and development purposes.
-
-**API Endpoint**: `https://jsonplaceholder.typicode.com/posts`
-
-### API Operations
-
-#### 1. Fetch Courses (GET)
 ```
-GET https://jsonplaceholder.typicode.com/posts
+User Requests Courses
+        ↓
+CourseController.fetchCourses()
+        ↓
+CourseRepository.fetchCourses()
+        ↓
+    Try API (MySQL Backend)
+     ┌──────┴──────┐
+    SUCCESS        FAILURE
+      ↓               ↓
+  Save to Hive    Load from Hive
+      ↓               ↓
+  Return data    Return cached data
+      ↓               ↓
+  Online Mode    Offline Mode (banner shown)
 ```
-- Retrieves all available courses
-- Displays with loading indicator
-- Handles errors gracefully
 
-#### 2. Create Course (POST)
-```
-POST https://jsonplaceholder.typicode.com/posts
-```
-- Add new course with title and description
-- Updates UI immediately after response
-- Shows success/error feedback
+### State Management
 
-#### 3. Update Course (PUT)
-```
-PUT https://jsonplaceholder.typicode.com/posts/{id}
-```
-- Edit existing course details
-- Pre-fills form with current data
-- Reflects changes in real-time
+Each screen has a dedicated `ChangeNotifier` controller that manages its state:
 
-#### 4. Delete Course (DELETE)
-```
-DELETE https://jsonplaceholder.typicode.com/posts/{id}
-```
-- Delete course with confirmation dialog
-- Removes from list after successful response
-- Provides user feedback
+- **Loading**: `CircularProgressIndicator` displayed during initial fetch
+- **Loaded**: Course list rendered with `ListView.builder`
+- **Error**: Error message with retry button; falls back to cached data when available
+- **Empty**: Friendly message with action button to add first course
+- **Search**: Real-time filtering via `filteredCourses` getter
 
-## Dependencies
+## Tools & Packages
 
-- **flutter**: 3.11.4+
-- **provider**: ^6.0.0 - State management
-- **http**: ^1.2.0 - HTTP client for API calls
-- **cupertino_icons**: ^1.0.8 - iOS-style icons
+| Package | Version | Purpose |
+|---------|---------|---------|
+| `flutter` | ^3.11.4 | Application framework |
+| `provider` | ^6.0.0 | State management |
+| `http` | ^1.2.0 | HTTP client for REST API |
+| `hive_flutter` | ^1.1.0 | Local persistent storage |
+| `cupertino_icons` | ^1.0.8 | iOS-style icons |
 
-## Installation & Setup
+### Backend
+| Tool | Version | Purpose |
+|------|---------|---------|
+| Node.js | 18+ | JavaScript runtime |
+| Express | ^4.18.2 | REST API framework |
+| mysql2 | ^3.6.0 | MySQL database driver |
+| MySQL | 8.0+ | Relational database |
+
+## MySQL Backend Setup
 
 ### Prerequisites
-- Flutter SDK (3.11.4 or higher)
-- Dart SDK
-- IDE: Android Studio, VS Code, or Xcode
+- MySQL 8.0+ installed and running
+- Node.js 18+ installed
 
-### Steps
-1. Clone the repository:
-```bash
-git clone https://github.com/your-username/flutter-login-app.git
-cd flutter-login-app
-```
+### Setup Steps
 
-2. Create and switch to feature branch:
-```bash
-git checkout -b feature/course-api-integration
-```
+1. **Create the database**:
+   ```bash
+   mysql -u root -p < backend/db.sql
+   ```
 
-3. Install dependencies:
-```bash
-flutter pub get
-```
+2. **Configure environment**:
+   ```bash
+   cd backend
+   cp .env.example .env
+   # Edit .env with your MySQL credentials
+   ```
 
-4. Run the application:
-```bash
-flutter run
-```
+3. **Install dependencies and start server**:
+   ```bash
+   cd backend
+   npm install
+   npm start
+   ```
+   Server runs on `http://localhost:3000`
 
-## Usage
+4. **Run the Flutter app**:
+   ```bash
+   flutter run
+   ```
 
-### Running the App
-1. **Login Screen**: Enter credentials to authenticate
-2. **Registration Screen**: Create a new account
-3. **Dashboard**: View user profile and access courses
-4. **Courses Screen**: 
-   - View all courses
-   - Click "+" button to add new course
-   - Use menu (⋮) on each course to edit or delete
-   - Pull-to-refresh to reload courses
+### API Endpoints
 
-### Testing the CRUD Operations
-The app uses real API endpoints. All operations are functional:
-- New courses added will appear in the list
-- Edited courses update in real-time
-- Deleted courses are removed immediately
-- Refresh button to reload data from API
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| GET | `/api/courses` | Fetch all courses |
+| GET | `/api/courses/:id` | Fetch a course by ID |
+| POST | `/api/courses` | Create a new course |
+| PUT | `/api/courses/:id` | Update an existing course |
+| DELETE | `/api/courses/:id` | Delete a course |
 
-## State Management
+## Offline-First Approach
 
-### Loading States
-- **Loading**: Displays spinner while fetching/updating
-- **Loaded**: Shows successful data
-- **Error**: Displays error message with retry option
-- **Initial**: Before any operation
-
-### Error Handling
-- Network timeout handling (10-second default)
-- HTTP status code validation
-- User-friendly error messages
-- Retry functionality on failures
-
-## Course Model
-
-```dart
-class Course {
-  final int id;
-  final String title;
-  final String body;
-  final int userId;
-  
-  // JSON serialization
-  factory Course.fromJson(Map<String, dynamic> json)
-  Map<String, dynamic> toJson()
-  
-  // Utility methods
-  Course copyWith({...})
-}
-```
-
-## Course Service
-
-The `CourseService` class handles all API communication:
-- Centralized error handling
-- Request timeout management
-- JSON serialization/deserialization
-- HTTP method wrappers (GET, POST, PUT, DELETE)
+1. **Online**: App fetches data from MySQL via Express API, caches response in Hive
+2. **Offline**: API call fails → silently falls back to Hive cache → orange banner appears
+3. **Reconnection**: Next successful API call refreshes both the UI and the local cache
+4. **Optimistic updates**: Mutations update the UI instantly; rollback on API failure
 
 ## Screenshots
 
-### Feature Branch
-- **Branch Name**: `feature/course-api-integration`
-- All CRUD operations are implemented in this branch
-- Use `git checkout feature/course-api-integration` to switch to this branch
+*(Add screenshots here)*
 
-### Key Screens
-1. **Login Screen**: User authentication
-2. **Dashboard Screen**: User profile and course access
-3. **Courses Screen**: 
-   - Course list with CRUD operations
-   - Add course dialog
-   - Edit course dialog
-   - Delete confirmation
+- Login Screen
+- Registration Screen  
+- Dashboard Screen
+- Courses Screen (online mode)
+- Courses Screen (offline mode with cache)
+- Courses Screen (search active)
+- Courses Screen (empty state with add button)
 
-## Form Validation
-
-The app includes comprehensive validation:
-- **Email**: Valid email format
-- **Password**: Minimum length and strength
-- **Course Title**: Non-empty, reasonable length
-- **Course Description**: Non-empty text
-
-## Git Workflow
+## Installation
 
 ```bash
+# Clone repository
+git clone <repo-url>
+cd flutter-login-app
+
 # Switch to feature branch
-git checkout feature/course-api-integration
+git checkout feature/offline-cache-and-state-manangement
 
-# Work on features
-git add .
-git commit -m "Add/update course CRUD operations"
+# Install Flutter dependencies
+flutter pub get
 
-# Push to repository
-git push origin feature/course-api-integration
+# Setup backend (see MySQL Backend Setup above)
 
-# Create Pull Request on GitHub
+# Run the app
+flutter run
 ```
-
-## Documentation References
-
-- [Flutter Official Documentation](https://docs.flutter.dev/)
-- [Provider Package Documentation](https://pub.dev/packages/provider)
-- [HTTP Package Documentation](https://pub.dev/packages/http)
-- [JSONPlaceholder API Documentation](https://jsonplaceholder.typicode.com/)
-- [Dart HTTP Client](https://dart.dev/guides/libraries/library-tour#httpclient)
 
 ## Testing
 
-The app can be tested with:
-- Real API calls to JSONPlaceholder
-- All CRUD operations functional
-- Error scenarios (network errors, invalid data)
-- Loading and success states
-
-## Future Enhancements
-
-- Local database caching (Hive/Sqflite)
-- Offline synchronization
-- Advanced filtering and sorting
-- Search functionality
-- Pagination for large datasets
-- User preferences storage
-- Analytics integration
-
-## Known Limitations
-
-- JSONPlaceholder is a demo API (data not persisted)
-- No real authentication backend
-- Limited to 100 posts by API
-- No real-time updates
+```bash
+flutter test
+```
 
 ## Contributing
 
-1. Create a new feature branch from `feature/course-api-integration`
-2. Commit your changes with clear messages
+1. Branch from `feature/offline-cache-and-state-manangement`
+2. Commit changes with clear messages
 3. Push to the repository
-4. Create a Pull Request with description
+4. Create a Pull Request
 
 ## License
 
-This project is provided for educational purposes.
-
-## Support
-
-For issues or questions:
-1. Check existing issues in the repository
-2. Create a detailed issue report
-3. Include device info, Flutter version, and error messages
-
----
-
-**Current Branch**: `feature/course-api-integration`
-**Last Updated**: May 2024
-**Status**: Ready for submission
+Educational purposes only.

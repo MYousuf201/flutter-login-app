@@ -2,8 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../controllers/course_controller.dart';
 import '../models/course.dart';
+import '../repositories/course_repository.dart';
 
-/// Courses Screen - Display and manage courses with CRUD operations
 class CoursesScreen extends StatefulWidget {
   const CoursesScreen({super.key});
 
@@ -12,23 +12,28 @@ class CoursesScreen extends StatefulWidget {
 }
 
 class _CoursesScreenState extends State<CoursesScreen> {
-  late CourseController _courseController;
+  late final CourseController _courseController;
+  late final TextEditingController _searchController;
 
   @override
   void initState() {
     super.initState();
-    _courseController = CourseController();
-    // Fetch courses when screen loads
+    _searchController = TextEditingController();
+    final repo = context.read<CourseRepository>();
+    _courseController = CourseController(repository: repo);
     _courseController.fetchCourses();
+    _searchController.addListener(() {
+      _courseController.updateSearchQuery(_searchController.text);
+    });
   }
 
   @override
   void dispose() {
+    _searchController.dispose();
     _courseController.dispose();
     super.dispose();
   }
 
-  /// Show dialog to add a new course
   void _showAddCourseDialog() {
     final titleController = TextEditingController();
     final bodyController = TextEditingController();
@@ -68,7 +73,8 @@ class _CoursesScreenState extends State<CoursesScreen> {
           ),
           ElevatedButton(
             onPressed: () async {
-              if (titleController.text.isEmpty || bodyController.text.isEmpty) {
+              if (titleController.text.isEmpty ||
+                  bodyController.text.isEmpty) {
                 if (mounted) {
                   // ignore: use_build_context_synchronously
                   ScaffoldMessenger.of(context).showSnackBar(
@@ -85,21 +91,16 @@ class _CoursesScreenState extends State<CoursesScreen> {
 
               if (mounted) {
                 Navigator.pop(dialogContext);
-                if (success) {
-                  // ignore: use_build_context_synchronously
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('Course added successfully')),
-                  );
-                } else {
-                  // ignore: use_build_context_synchronously
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text(
-                        'Failed to add course: ${_courseController.errorMessage}',
-                      ),
+                // ignore: use_build_context_synchronously
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text(
+                      success
+                          ? 'Course added successfully'
+                          : 'Failed to add course: ${_courseController.errorMessage}',
                     ),
-                  );
-                }
+                  ),
+                );
               }
             },
             child: const Text('Add'),
@@ -109,7 +110,6 @@ class _CoursesScreenState extends State<CoursesScreen> {
     );
   }
 
-  /// Show dialog to edit an existing course
   void _showEditCourseDialog(Course course) {
     final titleController = TextEditingController(text: course.title);
     final bodyController = TextEditingController(text: course.body);
@@ -149,7 +149,8 @@ class _CoursesScreenState extends State<CoursesScreen> {
           ),
           ElevatedButton(
             onPressed: () async {
-              if (titleController.text.isEmpty || bodyController.text.isEmpty) {
+              if (titleController.text.isEmpty ||
+                  bodyController.text.isEmpty) {
                 if (mounted) {
                   // ignore: use_build_context_synchronously
                   ScaffoldMessenger.of(context).showSnackBar(
@@ -167,23 +168,16 @@ class _CoursesScreenState extends State<CoursesScreen> {
 
               if (mounted) {
                 Navigator.pop(dialogContext);
-                if (success) {
-                  // ignore: use_build_context_synchronously
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text('Course updated successfully'),
+                // ignore: use_build_context_synchronously
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text(
+                      success
+                          ? 'Course updated successfully'
+                          : 'Failed to update course: ${_courseController.errorMessage}',
                     ),
-                  );
-                } else {
-                  // ignore: use_build_context_synchronously
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text(
-                        'Failed to update course: ${_courseController.errorMessage}',
-                      ),
-                    ),
-                  );
-                }
+                  ),
+                );
               }
             },
             child: const Text('Update'),
@@ -193,7 +187,6 @@ class _CoursesScreenState extends State<CoursesScreen> {
     );
   }
 
-  /// Show confirmation dialog before deleting a course
   void _showDeleteConfirmation(Course course) {
     showDialog(
       context: context,
@@ -211,34 +204,27 @@ class _CoursesScreenState extends State<CoursesScreen> {
 
               if (mounted) {
                 Navigator.pop(dialogContext);
-                if (success) {
-                  // ignore: use_build_context_synchronously
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text('Course deleted successfully'),
+                // ignore: use_build_context_synchronously
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text(
+                      success
+                          ? 'Course deleted successfully'
+                          : 'Failed to delete course: ${_courseController.errorMessage}',
                     ),
-                  );
-                } else {
-                  // ignore: use_build_context_synchronously
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text(
-                        'Failed to delete course: ${_courseController.errorMessage}',
-                      ),
-                    ),
-                  );
-                }
+                  ),
+                );
               }
             },
             style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
-            child: const Text('Delete', style: TextStyle(color: Colors.white)),
+            child: const Text('Delete',
+                style: TextStyle(color: Colors.white)),
           ),
         ],
       ),
     );
   }
 
-  /// Build course card widget
   Widget _buildCourseCard(Course course) {
     return Card(
       elevation: 4,
@@ -295,6 +281,33 @@ class _CoursesScreenState extends State<CoursesScreen> {
     );
   }
 
+  Widget _buildSearchBar() {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
+      child: TextField(
+        controller: _searchController,
+        decoration: InputDecoration(
+          hintText: 'Search courses...',
+          prefixIcon: const Icon(Icons.search),
+          suffixIcon: _searchController.text.isNotEmpty
+              ? IconButton(
+                  icon: const Icon(Icons.clear),
+                  onPressed: () {
+                    _searchController.clear();
+                  },
+                )
+              : null,
+          border: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(12),
+          ),
+          contentPadding: const EdgeInsets.symmetric(vertical: 12),
+          filled: true,
+          fillColor: Colors.grey.shade100,
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return ChangeNotifierProvider.value(
@@ -325,7 +338,7 @@ class _CoursesScreenState extends State<CoursesScreen> {
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
                     Icon(
-                      Icons.error_outline,
+                      Icons.cloud_off,
                       size: 64,
                       color: Colors.red.shade300,
                     ),
@@ -353,37 +366,93 @@ class _CoursesScreenState extends State<CoursesScreen> {
               );
             }
 
-            if (controller.courses.isEmpty) {
-              return Center(
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Icon(
-                      Icons.book_outlined,
-                      size: 64,
-                      color: Colors.grey.shade400,
-                    ),
-                    const SizedBox(height: 16),
-                    Text(
-                      'No courses available',
-                      style: Theme.of(context).textTheme.titleLarge,
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      'Add a new course to get started',
-                      style: TextStyle(color: Colors.grey.shade600),
-                    ),
-                  ],
-                ),
-              );
-            }
+            final displayCourses = controller.filteredCourses;
 
-            return ListView.builder(
-              itemCount: controller.courses.length,
-              padding: const EdgeInsets.symmetric(vertical: 8),
-              itemBuilder: (context, index) {
-                return _buildCourseCard(controller.courses[index]);
-              },
+            return Column(
+              children: [
+                _buildSearchBar(),
+                if (controller.isOffline)
+                  Container(
+                    width: double.infinity,
+                    color: Colors.orange.shade100,
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 16, vertical: 8),
+                    child: Row(
+                      children: [
+                        Icon(Icons.wifi_off,
+                            size: 18, color: Colors.orange.shade800),
+                        const SizedBox(width: 8),
+                        Text(
+                          'Offline - showing cached data',
+                          style: TextStyle(color: Colors.orange.shade800),
+                        ),
+                      ],
+                    ),
+                  ),
+                if (displayCourses.isEmpty && _searchController.text.isNotEmpty)
+                  Expanded(
+                    child: Center(
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(Icons.search_off,
+                              size: 64, color: Colors.grey.shade400),
+                          const SizedBox(height: 16),
+                          Text(
+                            'No results found',
+                            style: Theme.of(context).textTheme.titleLarge,
+                          ),
+                          const SizedBox(height: 8),
+                          Text(
+                            'Try a different search term',
+                            style: TextStyle(color: Colors.grey.shade600),
+                          ),
+                        ],
+                      ),
+                    ),
+                  )
+                else if (displayCourses.isEmpty)
+                  Expanded(
+                    child: Center(
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(Icons.book_outlined,
+                              size: 64, color: Colors.grey.shade400),
+                          const SizedBox(height: 16),
+                          Text(
+                            'No courses available',
+                            style: Theme.of(context).textTheme.titleLarge,
+                          ),
+                          const SizedBox(height: 8),
+                          Text(
+                            'Add a new course to get started',
+                            style: TextStyle(color: Colors.grey.shade600),
+                          ),
+                          const SizedBox(height: 24),
+                          ElevatedButton.icon(
+                            onPressed: _showAddCourseDialog,
+                            icon: const Icon(Icons.add),
+                            label: const Text('Add Your First Course'),
+                          ),
+                        ],
+                      ),
+                    ),
+                  )
+                else
+                  Expanded(
+                    child: RefreshIndicator(
+                      onRefresh: () => controller.fetchCourses(),
+                      child: ListView.builder(
+                        itemCount: displayCourses.length,
+                        padding: const EdgeInsets.symmetric(vertical: 8),
+                        itemBuilder: (context, index) {
+                          return _buildCourseCard(displayCourses[index]);
+                        },
+                      ),
+                    ),
+                  ),
+              ],
             );
           },
         ),

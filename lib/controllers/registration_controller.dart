@@ -1,41 +1,40 @@
 import 'package:flutter/material.dart';
 import '../enums/enums.dart';
+import '../services/auth_service.dart';
 
-/// Controller for managing registration screen logic and state
 class RegistrationController with ChangeNotifier {
-  // State variables
+  final AuthService _authService;
+
   AuthState _authState = AuthState.initial;
   String? _errorMessage;
   bool _passwordVisible = false;
   bool _confirmPasswordVisible = false;
   Gender? _selectedGender;
 
-  // Getters
+  RegistrationController({required AuthService authService})
+      : _authService = authService;
+
   AuthState get authState => _authState;
   String? get errorMessage => _errorMessage;
   bool get passwordVisible => _passwordVisible;
   bool get confirmPasswordVisible => _confirmPasswordVisible;
   Gender? get selectedGender => _selectedGender;
 
-  /// Toggle password visibility
   void togglePasswordVisibility() {
     _passwordVisible = !_passwordVisible;
     notifyListeners();
   }
 
-  /// Toggle confirm password visibility
   void toggleConfirmPasswordVisibility() {
     _confirmPasswordVisible = !_confirmPasswordVisible;
     notifyListeners();
   }
 
-  /// Set selected gender
   void setGender(Gender? gender) {
     _selectedGender = gender;
     notifyListeners();
   }
 
-  /// Handle registration action
   Future<bool> register({
     required String fullName,
     required String email,
@@ -48,10 +47,6 @@ class RegistrationController with ChangeNotifier {
     notifyListeners();
 
     try {
-      // Simulate network delay
-      await Future.delayed(const Duration(seconds: 2));
-
-      // Validate all fields are filled
       if (fullName.isEmpty ||
           email.isEmpty ||
           password.isEmpty ||
@@ -63,7 +58,6 @@ class RegistrationController with ChangeNotifier {
         return false;
       }
 
-      // Validate passwords match
       if (password != confirmPassword) {
         _authState = AuthState.error;
         _errorMessage = 'Passwords do not match';
@@ -71,26 +65,29 @@ class RegistrationController with ChangeNotifier {
         return false;
       }
 
-      // Simulate successful registration
-      // In a real app, you would send data to backend
+      await _authService.register(
+        fullName: fullName,
+        email: email,
+        password: password,
+        gender: gender.displayName,
+      );
+
       _authState = AuthState.authenticated;
       notifyListeners();
       return true;
     } catch (e) {
       _authState = AuthState.error;
-      _errorMessage = 'Registration failed: $e';
+      _errorMessage = e.toString().replaceFirst('Exception: ', '');
       notifyListeners();
       return false;
     }
   }
 
-  /// Clear error message
   void clearError() {
     _errorMessage = null;
     notifyListeners();
   }
 
-  /// Reset controller state
   void resetState() {
     _authState = AuthState.initial;
     _errorMessage = null;
